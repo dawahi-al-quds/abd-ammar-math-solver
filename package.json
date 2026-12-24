@@ -1,0 +1,4 @@
+{"name":"hall-math","productName":"HallMath","version":"1.0.0","description":"Palestinian curriculum math solver","author":"Abd Ammar","main":"main.js",
+"scripts":{"start":"electron .","dist":"electron-builder --win portable --publish never"},
+"devDependencies":{"electron":"38.2.0","electron-builder":"26.0.12"},
+"build":{"appId":"ps.hallmath.app","files":["main.js","docs/**"],"win":{"icon":"docs/icon-512.png","signAndEditExecutable":false},"portable":{"artifactName":"HallMath.exe"}}}
