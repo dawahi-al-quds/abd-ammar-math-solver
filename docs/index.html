@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b6b55">
+<title>حلّال الرياضيات</title>
+<meta name="claude:search" content="تطبيق يصوّر فيه الطالب أو المعلم سؤال رياضيات من المنهاج الفلسطيني فيحصل على حل بالخطوات كصورة منسقة من اليمين إلى اليسار يمكن حفظها. Palestinian curriculum math photo solver in Arabic.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&family=Reem+Kufi:wght@600&display=swap">
+<style>
+[hidden]{display:none!important}body{margin:0}input:not([type=file]){width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}summary{cursor:pointer;font-weight:700}
+/* layout: one column: capture -> solve -> solution sheet */
+:root{--bg:#eef3f1;--card:#fff;--fg:#14241f;--mut:#52665f;--acc:#0b6b55;--onacc:#fff;--line:#c9d8d2;--err:#a32d20;
+--disp:"Reem Kufi","Noto Naskh Arabic",sans-serif;--body:"Noto Naskh Arabic",serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a17;--card:#172622;--fg:#e6f0ec;--mut:#9db3ab;--acc:#52c2a2;--onacc:#06201a;--line:#2b423b;--err:#ff9c8f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a17;--card:#172622;--fg:#e6f0ec;--mut:#9db3ab;--acc:#52c2a2;--onacc:#06201a;--line:#2b423b;--err:#ff9c8f;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.8}
+main{direction:rtl;max-width:640px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--disp);color:var(--acc);margin:0;font-size:30px}
+p{margin:0}.mut{color:var(--mut);font-size:14px}
+label{font-weight:700;display:block}
+select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.btn{font:inherit;font-weight:700;text-align:center;padding:12px;border-radius:10px;border:2px solid var(--acc);background:var(--card);color:var(--acc);cursor:pointer}
+.btn.main{background:var(--acc);color:var(--onacc)}.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-within,.btn:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
+#status{font-weight:700}#status.bad{color:var(--err)}
+</style>
+</head>
+<body>
+<main>
+<h1>حلّال الرياضيات</h1>
+<p class="mut">صوّر السؤال، واحصل على الحل بالخطوات كصورة. للمنهاج الفلسطيني.</p>
+<div><label for="grade">الصف والفرع</label><select id="grade"></select></div>
+<div class="row">
+<label class="btn">📷 صوّر السؤال<input id="cam" type="file" accept="image/*" capture="environment"></label>
+<label class="btn">🖼️ من المعرض<input id="pick" type="file" accept="image/*"></label>
+</div>
+<img id="thumb" alt="صورة السؤال" hidden>
+<div><label for="note">ملاحظة أو سؤال مكتوب (اختياري)</label><textarea id="note" rows="2" placeholder="مثال: حل الفرع ب فقط"></textarea></div>
+<div class="row"><button class="btn main" id="go">حُلَّ السؤال</button><button class="btn" id="stop" hidden>إيقاف</button></div>
+<p id="status" role="status"></p>
+<img id="out" alt="صورة الحل" hidden>
+<button class="btn main" id="save" hidden>احفظ صورة الحل</button>
+<p class="mut">الحل بالذكاء الاصطناعي وقد يخطئ، راجعه قبل اعتماده.</p>
+<details id="cfg"><summary>⚙️ الإعدادات</summary>
+<p class="mut">للمدرسة: رابط الخادم الوسيط ورمز الصف. للمعلم وحده: مفتاح Anthropic API (يُحفظ على هذا الجهاز فقط).</p>
+<label for="proxy">رابط الخادم الوسيط</label><input id="proxy" type="url" dir="ltr">
+<label for="code">رمز الصف</label><input id="code" dir="ltr">
+<label for="key">مفتاح API</label><input id="key" type="password" dir="ltr" autocomplete="off">
+</details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const G=["الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر – العلمي","الحادي عشر – الأدبي","الثاني عشر – العلمي","الثاني عشر – الأدبي","الفروع المهنية (١١–١٢)"];
+G.forEach(g=>$("grade").add(new Option("الصف "+g,g)));
+$("grade").selectedIndex=9;
+try{const v=localStorage.getItem("grade");if(v)$("grade").value=v}catch(e){}
+$("grade").onchange=()=>{try{localStorage.setItem("grade",$("grade").value)}catch(e){}};
+
+/* ---------- RTL math layout ---------- */
+const east=s=>String(s).replace(/[0-9]/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]).replace(/(?<=[٠-٩])\.(?=[٠-٩])/g,"٫");
+const cx=document.createElement("canvas").getContext("2d");
+const font=(s,b)=>(b?"700 ":"400 ")+s+'px "Noto Naskh Arabic", serif';
+function glyph(t,s,o,dir="rtl"){cx.font=font(s,o.b);const w=cx.measureText(t).width;
+ return{w,a:s*.95,d:s*.45,draw(c,x,y){c.font=font(s,o.b);c.fillStyle=o.c;c.direction=dir;c.textAlign="left";c.fillText(t,x-w,y)}}}
+const gap=w=>({w,a:0,d:0,sp:true,draw(){}});
+function row(items){let w=0,a=0,d=0;for(const i of items){w+=i.w;a=Math.max(a,i.a);d=Math.max(d,i.d)}
+ return{w,a,d,draw(c,x,y){for(const i of items){i.draw(c,x,y);x-=i.w}}}}
+function group(src,p){ /* reads {...} at p */
+ while(src[p]===" ")p++;
+ if(src[p]!=="{")return[src[p]||"",p+1];
+ let n=0,q=p;for(;q<src.length;q++){if(src[q]==="{")n++;else if(src[q]==="}"&&!--n)break}
+ return[src.slice(p+1,q),q+1]}
+function frac(n,dn,s,o){const w=Math.max(n.w,dn.w)+s*.4,mid=s*.3;
+ return{w,a:mid+n.d+n.a+4,d:dn.a+dn.d-mid+4,draw(c,x,y){const l=y-mid;
+  n.draw(c,x-(w-n.w)/2,l-n.d-2);dn.draw(c,x-(w-dn.w)/2,l+dn.a+2);
+  c.fillStyle=o.c;c.fillRect(x-w+3,l-1,w-6,2.5)}}}
+function radical(body,idx,s,o){const h=s*.6,w=body.w+h+8,a=body.a+8;
+ return{w:w+(idx?idx.w*.6:0),a:a+(idx?idx.a*.4:0),d:body.d,draw(c,x,y){if(idx){idx.draw(c,x,y-s*.55);x-=idx.w*.6}
+  c.strokeStyle=o.c;c.lineWidth=2.5;c.beginPath();c.moveTo(x,y-s*.25);c.lineTo(x-h*.25,y-s*.35);c.lineTo(x-h*.55,y+body.d*.5);
+  c.lineTo(x-h,y-a+4);c.lineTo(x-w,y-a+4);c.stroke();body.draw(c,x-h-4,y)}}}
+function script(base,sc,up){const dy=up?-(base.a*.5):base.d*.55;
+ return{w:base.w+sc.w,a:Math.max(base.a,sc.a-dy),d:Math.max(base.d,sc.d+dy),
+  draw(c,x,y){base.draw(c,x,y);sc.draw(c,x-base.w,y+dy)}}}
+function atoms(src,s,o){const out=[];let p=0,m;
+ const sub=t=>row(atoms(t,s,o)),small=t=>row(atoms(t,s*.68,o));
+ while(p<src.length){const r=src.slice(p);
+  if(m=r.match(/^\\?(frac|sqrt|root)\s*(?=\{)/)){p+=m[0].length;let A,B;[A,p]=group(src,p);
+   if(m[1]==="sqrt")out.push(radical(sub(A),null,s,o));
+   else{[B,p]=group(src,p);out.push(m[1]==="frac"?frac(sub(A),sub(B),s,o):radical(sub(B),small(A),s,o))}}
+  else if(r[0]==="^"||r[0]==="_"){let A;[A,p]=group(src,p+1);const base=out.pop()||gap(0);out.push(script(base,small(A),r[0]==="^"))}
+  else if(m=r.match(/^[٠-٩]+([٫][٠-٩]+)?/)){out.push(glyph(m[0],s,o,"ltr"));p+=m[0].length}
+  else if(m=r.match(/^[A-Za-z]+/)){out.push(glyph(m[0],s,o,"ltr"));p+=m[0].length}
+  else if(m=r.match(/^[\u0621-\u065F\u0670-\u06D3]+/)){out.push(glyph(m[0],s,o));p+=m[0].length}
+  else if(r[0]===" "){out.push(gap(s*.14));p++}
+  else if("{}\\$".includes(r[0]))p++;
+  else if("=+−-×÷<>≤≥≠±⇐←∴".includes(r[0])){const t=r[0]==="-"?"−":r[0];
+   const binary=!"−+±".includes(t)||/[^=+−\-×÷<>≤≥(\s]\s*$/.test(src.slice(0,p));
+   if(binary)out.push(gap(s*.14),glyph(t,s,o),gap(s*.14));else out.push(glyph(t,s,o));p++}
+  else{out.push(glyph(r[0],s,o));p++}}
+ return out}
+function wrap(items,max){const lines=[];let cur=[],w=0;
+ for(const i of items){if(w+i.w>max&&cur.length){lines.push(cur);cur=[];w=0;if(i.sp)continue}cur.push(i);w+=i.w}
+ if(cur.length)lines.push(cur);return lines}
+function words(text,s,o){const out=[];String(text||"").split("$").forEach((part,k)=>{
+ if(k%2)out.push(row(atoms(east(part),s,o)),gap(s*.25));
+ else east(part).split(/\s+/).filter(Boolean).forEach(t=>out.push(glyph(t,s,o),gap(s*.25)))});return out}
+
+/* ---------- solution image ---------- */
+function render(sol,grade){
+ const W=1080,P=56,ops=[];let y=190;
+ const ink="#14241f",acc="#0b6b55";
+ const lines=(items,max,right,center)=>{for(const l of wrap(items,max)){const r=row(l);y+=Math.max(r.a,30)+6;
+   const x=center?(W+r.w)/2:right,base=y;ops.push(c=>r.draw(c,x,base));y+=Math.max(r.d,14)+6}};
+ const head=t=>{y+=18;lines(words(t,38,{c:acc,b:1}),W-2*P,W-P)};
+ head("السؤال");lines(words(sol.question,32,{c:ink}),W-2*P,W-P);
+ (sol.steps||[]).forEach((st,i)=>{head("خطوة "+(i+1)+": "+(st.title||""));
+  if(st.explain)lines(words(st.explain,30,{c:"#3d524b"}),W-2*P,W-P);
+  (st.math||[]).forEach(m=>lines(atoms(east(m),38,{c:ink}),W-2*P-60,W-P,true))});
+ y+=26;const top=y,box=ops.length;
+ lines(words("الإجابة النهائية",34,{c:acc,b:1}),W-2*P-40,W-P-24);
+ (sol.answer||[]).forEach(m=>lines(atoms(east(m),44,{c:ink,b:1}),W-2*P-60,W-P,true));
+ y+=20;const bh=y-top;
+ ops.splice(box,0,c=>{c.fillStyle="#e2f2ec";c.fillRect(P,top,W-2*P,bh);c.strokeStyle=acc;c.lineWidth=3;c.strokeRect(P,top,W-2*P,bh)});
+ if(sol.check){head("التحقق");lines(words(sol.check,28,{c:ink}),W-2*P,W-P)}
+ if(sol.warning){head("تنبيه");lines(words(sol.warning,28,{c:"#a32d20"}),W-2*P,W-P)}
+ const cv=document.createElement("canvas");cv.width=W;cv.height=y+70;const c=cv.getContext("2d");
+ c.fillStyle="#fff";c.fillRect(0,0,W,cv.height);c.fillStyle=acc;c.fillRect(0,0,W,150);
+ c.direction="rtl";c.textAlign="right";c.fillStyle="#fff";c.font='600 54px "Reem Kufi","Noto Naskh Arabic",serif';c.fillText("حلّال الرياضيات",W-P,72);
+ c.font=font(28);c.fillText("الصف "+grade+(sol.topic?" · "+sol.topic:""),W-P,122);
+ ops.forEach(f=>f(c));return cv}
+
+/* ---------- app ---------- */
+let file=null,ctl=null,blob=null;
+const say=(t,bad)=>{$("status").textContent=t;$("status").className=bad?"bad":""};
+const setFile=f=>{if(!f)return;file=f;$("thumb").src=URL.createObjectURL(f);$("thumb").hidden=false;say("")};
+$("cam").onchange=e=>setFile(e.target.files[0]);$("pick").onchange=e=>setFile(e.target.files[0]);
+addEventListener("paste",e=>setFile([...e.clipboardData.files].find(f=>f.type.startsWith("image/"))));
+const prompt=(grade,note)=>`أنت معلم رياضيات خبير بالمنهاج الفلسطيني. حلّ السؤال في الصورة (أو النص) لطالب في الصف ${grade}، بطرق ومصطلحات ورموز هذا الصف فقط. حلّ ثم تحقق من الناتج بالتعويض أو بطريقة ثانية قبل الإجابة. إن كانت الصورة غير واضحة أو ناقصة أو تحتاج رسمًا لا تراه بوضوح فلا تخمّن: اذكر ذلك في warning واترك steps و answer فارغتين.
+أعد JSON فقط بهذا الشكل:
+{"topic":"","question":"نص السؤال كما قرأته","steps":[{"title":"","explain":"شرح قصير","math":["سطر رياضي"]}],"answer":["سطر"],"check":"","warning":""}
+قواعد الكتابة: عربية فصيحة، رموز عربية (س، ص، ع) وأرقام ٠١٢٣. داخل math و answer: الكسر frac{البسط}{المقام}، الجذر التربيعي sqrt{..}، الجذر النوني root{ن}{..}، الأس س^{٢}، الدليل س_{١}، اكتب العبارة بترتيبها المنطقي كما تُقرأ. لا تستخدم LaTeX آخر. أي عبارة رياضية داخل question أو explain أو check ضعها بين علامتي $.
+ملاحظة المستخدم: ${note||"لا يوجد"}`;
+for(const id of ["proxy","code","key"]){try{$(id).value=localStorage.getItem(id)||""}catch(e){}
+ $(id).onchange=()=>{try{localStorage.setItem(id,$(id).value.trim())}catch(e){}}}
+const fail=m=>Object.assign(new Error(m),{user:true});
+async function toJpeg(f){const im=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(im.width,im.height));
+ const c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");
+ x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.9).split(",")[1]}
+async function ask(text,f,signal){
+ const proxy=$("proxy").value.trim(),key=$("key").value.trim();
+ if(!proxy&&!key){$("cfg").open=true;throw fail("أدخل رابط الخادم أو مفتاح API من الإعدادات.")}
+ const content=[];if(f)content.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await toJpeg(f)}});
+ content.push({type:"text",text});
+ const headers={"content-type":"application/json"};
+ if(proxy)headers["x-class-code"]=$("code").value.trim();
+ else Object.assign(headers,{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"});
+ const r=await fetch(proxy||"https://api.anthropic.com/v1/messages",{method:"POST",headers,signal,
+  body:JSON.stringify({model:"claude-sonnet-5-6",max_tokens:16000,messages:[{role:"user",content}]})});
+ if(!r.ok)throw fail(r.status===401||r.status===403?"المفتاح أو رمز الصف غير صحيح.":r.status===429?"طلبات كثيرة أو انتهى الرصيد، جرّب لاحقًا.":"خطأ من الخادم ("+r.status+").");
+ const d=await r.json();const t=(d.content||[]).filter(x=>x.type==="text").map(x=>x.text).join("");
+ try{return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){throw fail("لم يكتمل الرد، حاول مرة أخرى.")}}
+$("go").onclick=async()=>{
+ const note=$("note").value.trim();
+ if(!file&&!note)return say("صوّر السؤال أو اكتبه أولًا.",true);
+ const grade=$("grade").value;ctl=new AbortController();$("go").disabled=true;$("stop").hidden=false;$("out").hidden=$("save").hidden=true;
+ say("جارٍ الحل… قد يستغرق دقيقة.");
+ try{
+  const sol=await ask(prompt(grade,note),file,ctl.signal);
+  await Promise.all([document.fonts.load(font(30),"سؤال"),document.fonts.load(font(30,1),"سؤال"),document.fonts.load('600 54px "Reem Kufi"',"حل")]).catch(()=>{});
+  if(!(sol.steps||[]).length&&!(sol.answer||[]).length){say(sol.warning||"لم أستطع قراءة السؤال، صوّره بوضوح أكثر.",true);return}
+  const cv=render(sol,grade);$("out").src=cv.toDataURL("image/png");$("out").hidden=false;
+  blob=await new Promise(r=>cv.toBlob(r,"image/png"));$("save").hidden=false;say("تم الحل.");
+ }catch(e){if(e.name==="AbortError")say("أُوقف الحل.");else say(e.user?e.message:"تعذّر الاتصال، تأكد من الإنترنت والرابط.",true)}
+ finally{$("go").disabled=false;$("stop").hidden=true}};
+$("stop").onclick=()=>ctl&&ctl.abort();
+$("save").onclick=()=>{const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download="hall-math.png";l.click()};
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
